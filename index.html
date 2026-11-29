@@ -1093,7 +1093,7 @@ function toggleFollow(src,id,meta){const i=S.artists.findIndex(a=>a.src===src&&S
 const LIBF=[['all','All'],['playlists','Playlists'],['albums','Albums'],['artists','Artists'],['stations','Stations']];
 function libItems(f){
   const out=[],pin=[];
-  if(f==='all'||f==='playlists'){pin.push({href:'#/liked',title:'Liked Songs',sub:`Playlist · ${S.liked.length} song${S.liked.length===1?'':'s'}`,sp:'liked',key:'liked:liked'});if(LF.recs.size||f==='playlists')pin.push({href:'#/files',title:'On this device',sub:`${LF.recs.size} file${LF.recs.size===1?'':'s'}`,sp:'files',key:'files:files'});
+  if(f==='all'||f==='playlists'){pin.push({href:'#/liked',title:'Liked Songs',sub:`Playlist · ${S.liked.length} song${S.liked.length===1?'':'s'}`,sp:'liked',key:'liked:liked'});pin.push({href:'#/files',title:'On this device',sub:LF.recs.size?`${LF.recs.size} file${LF.recs.size===1?'':'s'}`:'Add songs from your phone',sp:'files',key:'files:files'});
     S.pls.forEach(p=>out.push({href:'#/mine/'+p.id,title:p.name,sub:`Playlist · ${p.tracks.length} song${p.tracks.length===1?'':'s'}`,mos:p.tracks,key:'mine:'+p.id,t:p.updated||p.created||0}));
     S.savedPls.forEach(p=>out.push({href:'#/playlist/'+p.id,title:p.title,sub:`Playlist · ${p.sub||''}`,art:p.art,key:'playlist:'+p.id,t:p.added||0}));}
   if(f==='all'||f==='albums')S.albums.forEach(a=>out.push({href:'#/album/'+a.id,title:a.title,sub:`Album · ${a.sub||''}`,art:a.art,key:'album:'+a.id,t:a.added||0}));
