@@ -1428,7 +1428,7 @@ async function shareTrack(t){if(!t)return;const url=t.link||'';const text=`${t.t
 
 /* ---------- toast ---------- */
 let toastT=0,toastFn=null;
-function toast(msg,action){const el=$('#toast');el.innerHTML=`<span>${esc(msg)}</span>${action?`<button data-act="toast">${esc(action.label)}</button>`:''}`;toastFn=action?action.fn:null;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),action?5000:clamp(String(msg).length*60,2400,6000));}
+function toast(msg,action){const el=$('#toast');el.innerHTML=`<span>${esc(msg)}</span>${action?`<button data-act="toast">${esc(action.label)}</button>`:''}`;toastFn=action?action.fn:null;el.classList.add('show');clearTimeout(toastT);if(!(action&&action.sticky))toastT=setTimeout(()=>el.classList.remove('show'),action?5000:clamp(String(msg).length*60,2400,6000));}
 
 /* ---------- NP ---------- */
 function openNP(){if(!P.q.cur)return;np.classList.add('open');np.setAttribute('aria-hidden','false');document.body.classList.add('np-open');}
@@ -1555,6 +1555,24 @@ window.addEventListener('pagehide',saveNow);
 // first tap unlocks audio on iPhones so later songs can start on their own
 let unlocked=false;
 document.addEventListener('pointerdown',()=>{if(unlocked)return;unlocked=true;if(A.getAttribute('src'))return;const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';A.src=SIL;A.play().then(()=>{if(A.getAttribute('src')===SIL){A.pause();A.removeAttribute('src');A.load();}}).catch(()=>{if(A.getAttribute('src')===SIL){A.removeAttribute('src');}});},{capture:true,passive:true});
+
+/* ---------- update check ---------- */
+const BUILD='48b5c9b8d30a';
+let updSeen='';
+async function checkUpdate(){
+  try{
+    if(!/^https?:$/.test(location.protocol)||BUILD==='__BUILD__'||!navigator.onLine)return;
+    const r=await fetch(location.pathname+'?chk='+Date.now(),{cache:'no-store'});
+    if(!r.ok)return;
+    const m=/const BUILD='([0-9a-f]{8,})'/.exec(await r.text());
+    if(!m||m[1]===BUILD||m[1]===updSeen)return;
+    updSeen=m[1];const id=m[1];
+    toast('A new version of Crate is ready.',{label:'Update',sticky:true,fn:()=>{saveNow();location.replace(location.pathname+'?v='+id+location.hash);}});
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate();});
+setInterval(()=>{if(!document.hidden)checkUpdate();},30*60*1000);
+setTimeout(checkUpdate,4000);
 
 /* ---------- start ---------- */
 async function init(){
