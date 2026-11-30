@@ -1347,6 +1347,14 @@ function vFiles(tok){
   tintView({h:205,s:.45,l:.32});
 }
 /* ---------- shared playlists ---------- */
+const SHM=new Map();
+async function matchOnline(t){
+  if(SHM.has(t.id))return SHM.get(t.id);
+  let m=null;
+  try{const a=/^unknown/i.test(t.artist||'')?'':(t.artist||'');const r=await dz('/search',{q:`${a} ${t.title}`.trim(),limit:8});const nt=norm(t.title),na=norm(a);
+    for(const x of (r.data||[])){const d=dzTrack(x);const nd=norm(d.artist);if(norm(d.title)===nt&&(!na||nd.includes(na)||na.includes(nd))){m=d;break;}}}catch(e){}
+  SHM.set(t.id,m);return m;
+}
 const JOIN=new Map();
 async function loadJoin(code){
   if(JOIN.has(code))return JOIN.get(code);
@@ -1499,9 +1507,14 @@ const ACT={
   shufplay:el=>{const key=el.dataset.key;if(P.q.cur&&curKey()===key){toggleShuffle();return;}if(!P.q.shuffle){Q.setShuffle(P.q,true);S.set.shuffle=true;save();updToggles();}playKey(key);},
   ctxmenu:el=>openCtxMenu(el.dataset.key),plmenu:()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;openSheet(`<div class="sh-h">${mosaic(p.tracks)}<div><h3>${esc(p.name)}</h3><small>${p.tracks.length} songs</small></div></div>${mi('pl-edit','edit','Edit details')}${p.tracks.length?mi('pl-share','share','Share link')+mi('pl-queue','addq','Add to queue'):''}${mi('pl-del','trash','Delete playlist','danger')}`,'pl');},
   'pl-edit':()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;openForm({title:'Edit details',value:p.name,desc:p.desc||'',ok:'Save',fn:(nm,ds)=>{p.name=nm;p.desc=ds||'';p.updated=Date.now();save();closeSheet();renderSide();renderMineTop();}});},
-  'pl-share':async()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;closeSheet();const{code,count,skipped}=shareEncode(p.name,p.tracks);if(!count){toast('Add songs from search first. Files from your device can’t be shared.');return;}
-    const url=location.href.split('#')[0].split('?')[0]+'#/join/'+code;const note=skipped?` ${skipped} song${skipped===1?'':'s'} from your device left out.`:'';
-    try{if(navigator.share){await navigator.share({title:p.name,text:p.name+' on Crate',url});if(skipped)toast(note.trim());return;}}catch(e){if(e&&e.name==='AbortError')return;}
+  'pl-share':async()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;closeSheet();
+    let tracks=p.tracks,matched=0;const lf=tracks.filter(x=>x.src==='lf');
+    if(lf.length){toast('Matching your device songs…');for(let i=0;i<lf.length;i+=5)await Promise.all(lf.slice(i,i+5).map(matchOnline));
+      const seen=new Set();tracks=tracks.map(x=>{if(x.src!=='lf')return x;const m=SHM.get(x.id);if(m)matched++;return m||x;}).filter(x=>{if(seen.has(x.id))return false;seen.add(x.id);return true;});}
+    const{code,count,skipped}=shareEncode(p.name,tracks);if(!count){toast('None of these songs could be found online, so there’s nothing to share.');return;}
+    const url=location.href.split('#')[0].split('?')[0]+'#/join/'+code;
+    const note=(matched?` ${matched} device song${matched===1?'':'s'} matched online.`:'')+(skipped?` ${skipped} couldn’t be matched and ${skipped===1?'was':'were'} left out.`:'');
+    try{if(navigator.share){await navigator.share({title:p.name,text:p.name+' on Crate',url});if(note)toast(note.trim());return;}}catch(e){if(e&&e.name==='AbortError')return;}
     try{await navigator.clipboard.writeText(url);toast('Link copied.'+note);}catch(e){toast('Couldn’t copy the link');}},
   'join-save':async el=>{const code=el.dataset.code;const ex=S.pls.find(x=>x.from===code);if(ex){go('#/mine/'+ex.id);return;}try{const j=await loadJoin(code);const p=createPl(j.name,j.tracks);p.from=code;save();toast('Saved to Your Library');go('#/mine/'+p.id);}catch(e){toast('Couldn’t save that right now');}},
   'pl-queue':()=>{const p=S.pls.find(x=>x.id===mineId);closeSheet();if(p)addQueue(p.tracks);},
@@ -1604,7 +1617,7 @@ let unlocked=false;
 document.addEventListener('pointerdown',()=>{if(unlocked)return;unlocked=true;if(A.getAttribute('src'))return;const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';A.src=SIL;A.play().then(()=>{if(A.getAttribute('src')===SIL){A.pause();A.removeAttribute('src');A.load();}}).catch(()=>{if(A.getAttribute('src')===SIL){A.removeAttribute('src');}});},{capture:true,passive:true});
 
 /* ---------- update check ---------- */
-const BUILD='3e99e5f90668';
+const BUILD='6a40ff82a782';
 let updSeen='';
 async function checkUpdate(){
   try{
