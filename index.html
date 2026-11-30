@@ -814,6 +814,7 @@ const IC={
   edit:'<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/>',
   check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   upload:'<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>',
+  dl:'<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/>',
   user:'<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/>',
   disc:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.5"/>',
   gear:'<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
@@ -1421,6 +1422,7 @@ function openTrackMenu(t,L){
     if(t.src==='dz'&&t.albumId)h+=mi('m-album','disc','Go to album');
     if(t.src==='dz'&&t.artistId)h+=mi('m-mix','mix','Go to artist mix');
     if(t.src==='dz'||t.src==='it')h+=mi('m-full','ext','Find full song');
+    if(t.src==='dz'||t.src==='au'||t.src==='it')h+=mi('m-get','dl','Get this song');
     if(t.link)h+=mi('m-share','share','Share');
     if(t.src==='lf')h+=mi('m-delfile','trash','Delete from this device','danger');}
   openSheet(h,'menu');
@@ -1434,6 +1436,16 @@ async function openCtxMenu(key){
   if(type==='artist')h+=`<a class="mi" href="#/mix/a${esc(id)}">${ic('mix')}<span>Go to artist mix</span></a>`;
   if(type==='album'||type==='playlist'||type==='artist')h+=ami(`https://www.deezer.com/${type}/${id}`,'ext','Open on Deezer');
   openSheet(h,'ctx');
+}
+async function openGet(t){
+  const q=encodeURIComponent(`${t.artist} ${t.title}`.trim());
+  const stores=ami(`https://bandcamp.com/search?q=${q}&item_type=t`,'ext','Bandcamp')+ami(`https://www.amazon.com/s?k=${q}&i=digital-music`,'ext','Amazon Music')+ami(`https://music.apple.com/search?term=${q}`,'ext','Apple Music and iTunes');
+  const au=t.src==='au';
+  openSheet(`<div class="sh-h">${artHTML(t)}<div><h3>Get this song</h3><small>${esc(t.title)} · ${esc(t.artist)}</small></div></div><p class="note sm">Crate doesn’t copy songs. These open the artist’s own download or a store where you can buy it. A song you own works in Crate under “On this device”.</p>${au?'<div id="getdl"><p class="note sm">Checking for a free download…</p></div>':''}<div class="sh-sec">Buy it</div>${stores}`,'get');
+  if(!au)return;
+  let ok=false;try{const r=await aud('/tracks/'+t.sid);const x=r&&r.data;ok=!!(x&&(x.is_downloadable||(x.download&&x.download.is_downloadable))&&!(x.access&&x.access.download===false));}catch(e){}
+  const box=$('#getdl');if(!box||SH!=='get')return;
+  box.innerHTML=ok?`<a class="mi" href="${AU}/tracks/${encodeURIComponent(t.sid)}/download?app_name=${APP}" target="_blank" rel="noopener">${ic('dl')}<span>Free download from the artist</span></a>`:'<p class="note sm">This artist hasn’t turned on free downloads for this song.</p>';
 }
 function openAddPl(tracks){PEND=tracks.map(strip);openSheet(`<div class="sh-t">Add to playlist</div>${mi('pl-new','plus','New playlist')}${S.pls.map(p=>`<button class="mi" data-act="pl-add" data-id="${esc(p.id)}">${mosaic(p.tracks)}<span>${esc(p.name)}</span><small>${p.tracks.length}</small></button>`).join('')}`,'addpl');}
 function openForm(o){FORM=o.fn;openSheet(`<div class="sh-t">${esc(o.title)}</div><form class="form" data-form="1"><label class="field">Name<input name="nm" maxlength="100" value="${esc(o.value||'')}" required autocomplete="off"></label>${o.desc!==undefined?`<label class="field">Description<textarea name="ds" maxlength="300" placeholder="Add an optional description">${esc(o.desc)}</textarea></label>`:''}<div class="r2"><button type="button" class="btn" data-act="sclose">Cancel</button><button class="btn pri" type="submit">${esc(o.ok||'Save')}</button></div></form>`,'form');setTimeout(()=>{const x=sheet.querySelector('input');if(x){x.focus();x.select();}},80);}
@@ -1505,6 +1517,7 @@ const ACT={
   sidef:el=>{S.set.sideF=S.set.sideF===el.dataset.f?'all':el.dataset.f;save();renderSide();},
   playst:el=>{const s=S.stations.find(x=>x.sid===el.dataset.sid);if(!s)return;if(P.q.cur&&P.q.cur.id===s.id){togglePlay();return;}playList(S.stations,S.stations.indexOf(s),{type:'radio',id:'saved',title:'Your stations',href:'#/radio',sp:'radio'});},
   addfiles:()=>$('#fileIn').click(),
+  'm-get':()=>{const t=MENU&&MENU.t;if(t)openGet(t);},
   'm-like':()=>{const t=MENU&&MENU.t;closeSheet();if(t)toggleLike(t);},
   'm-addpl':()=>openAddPl([MENU.t]),'m-queue':()=>{const t=MENU.t;closeSheet();addQueue([t]);},
   'm-rmpl':()=>{const{t,ctx}=MENU;closeSheet();removeFromPl(ctx.id,t.id);},
@@ -1591,7 +1604,7 @@ let unlocked=false;
 document.addEventListener('pointerdown',()=>{if(unlocked)return;unlocked=true;if(A.getAttribute('src'))return;const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';A.src=SIL;A.play().then(()=>{if(A.getAttribute('src')===SIL){A.pause();A.removeAttribute('src');A.load();}}).catch(()=>{if(A.getAttribute('src')===SIL){A.removeAttribute('src');}});},{capture:true,passive:true});
 
 /* ---------- update check ---------- */
-const BUILD='5d2d638758ce';
+const BUILD='3e99e5f90668';
 let updSeen='';
 async function checkUpdate(){
   try{
