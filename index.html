@@ -766,6 +766,11 @@ const ytRank=(t,cands)=>cands.map((c,i)=>({c,i,s:ytScore(t,c)})).filter(x=>x.s>=
 const ytQuery=t=>`${t.artist||''} ${String(t.title||'').replace(/\s+-\s+.*$/,'')}`.trim().slice(0,120);
 const ytReason=j=>{const e=j&&j.error||{};const b=[e.status,e.message,...(e.errors||[]).map(x=>`${x.reason} ${x.message}`),...(e.details||[]).map(x=>x.reason)].join(' ');return /API_KEY_INVALID|keyInvalid|API key not valid/i.test(b)?'key':/SERVICE_DISABLED|API_KEY_SERVICE_BLOCKED|accessNotConfigured|has not been used|is disabled/i.test(b)?'off':/REFERRER_BLOCKED|ipRefererBlocked|refererNotAllowed|referer/i.test(b)?'site':/quota|dailyLimitExceeded|rateLimitExceeded/i.test(b)?'quota':'other';};
 const ytResetAt=now=>{const d=new Date(now),r=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate(),8);return r>now?r:r+864e5;};
+const SHARE_MAX=150;
+function shareEncode(name,tracks){const t=[];let skipped=0;for(const x of tracks){if(x&&(x.src==='dz'||x.src==='au')&&/^[\w-]{1,24}$/.test(String(x.sid))&&t.length<SHARE_MAX)t.push([x.src==='dz'?'d':'a',String(x.sid)]);else skipped++;}
+  const json=JSON.stringify({n:String(name||'').slice(0,100),t});
+  const code=btoa(unescape(encodeURIComponent(json))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');return{code,count:t.length,skipped};}
+function shareDecode(code){try{let b=String(code||'').replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';const o=JSON.parse(decodeURIComponent(escape(atob(b))));if(!o||!Array.isArray(o.t))return null;const t=[];for(const q of o.t){if(Array.isArray(q)&&(q[0]==='d'||q[0]==='a')&&/^[\w-]{1,24}$/.test(String(q[1]))&&t.length<SHARE_MAX)t.push([q[0],String(q[1])]);}return{name:String(o.n||'Shared playlist').slice(0,100),t};}catch(e){return null;}}
 // </pure>
 
 const $=(s,r=document)=>r.querySelector(s);
@@ -1018,6 +1023,7 @@ async function ctxTracks(type,id){
     case 'chart':{const r=await dz('/chart/0/tracks',{limit:50});return{tracks:(r.data||[]).map(t=>dzTrack(t)),ctx:CTX_CHART()};}
     case 'liked':return{tracks:S.liked.slice(),ctx:{type:'liked',id:'liked',title:'Liked Songs',href:'#/liked',sp:'liked'}};
     case 'mine':{const p=S.pls.find(x=>x.id===id);return{tracks:p?p.tracks.slice():[],ctx:{type:'mine',id,title:p?p.name:'Playlist',art:p&&p.tracks[0]?artOf(p.tracks[0],1):'',href:'#/mine/'+id}};}
+    case 'join':{const j=await loadJoin(id);return{tracks:j.tracks.slice(),ctx:{type:'join',id,title:j.name,art:artOf(j.tracks[0],1),href:'#/join/'+id}};}
     case 'files':return{tracks:lfAll(),ctx:{type:'files',id:'files',title:'On this device',href:'#/files',sp:'files'}};
     case 'free':{const r=await aud('/tracks/trending',{time:'week',limit:60,...(id&&id!=='all'?{genre:id}:{})});return{tracks:(r.data||[]).filter(auOK).map(auTrack),ctx:{type:'free',id,title:id&&id!=='all'?`Free ${id}`:'Free full songs',href:'#/free'+(id&&id!=='all'?'/'+encodeURIComponent(id):''),sp:'free'}};}
     case 'auartist':{const[u,t]=await Promise.all([aud('/users/'+encodeURIComponent(id)),aud(`/users/${encodeURIComponent(id)}/tracks`,{limit:50})]);const usr=u.data||{};return{tracks:(t.data||[]).filter(auOK).map(auTrack).sort((a,b)=>b.plays-a.plays),ctx:{type,id,title:usr.name||'Artist',art:(usr.profile_picture||{})['480x480']||'',href:'#/au/'+id}};}
@@ -1339,6 +1345,29 @@ function vFiles(tok){
   +`<p class="foot">Your files never leave this device.${isDesk()?' You can also drag files onto this window.':''}</p>`;
   tintView({h:205,s:.45,l:.32});
 }
+/* ---------- shared playlists ---------- */
+const JOIN=new Map();
+async function loadJoin(code){
+  if(JOIN.has(code))return JOIN.get(code);
+  const d=shareDecode(code);if(!d||!d.t.length)throw{code:800};
+  const out=new Array(d.t.length);let k=0;
+  const one=async()=>{while(k<d.t.length){const i=k++;const[sr,id]=d.t[i];try{if(sr==='d'){const t=await dz('/track/'+id);if(t&&!t.error&&t.id)out[i]=dzTrack(t);}else{const r=await aud('/tracks/'+id);if(r&&r.data&&auOK(r.data))out[i]=auTrack(r.data);}}catch(e){}}};
+  await Promise.all([one(),one(),one(),one(),one()]);
+  const tracks=out.filter(Boolean);if(!tracks.length)throw{code:800};
+  const r={name:d.name,tracks,missing:d.t.length-tracks.length};JOIN.set(code,r);return r;
+}
+async function vJoin(tok,code){
+  setTop({});view.innerHTML=skelHero();
+  const j=await loadJoin(code);if(tok!==vtok)return;
+  const key='join:'+code;const L=regList(j.tracks,{type:'join',id:code,title:j.name,art:artOf(j.tracks[0],1),href:'#/join/'+code});
+  const mine=S.pls.find(x=>x.from===code);const total=j.tracks.reduce((a,t)=>a+t.dur,0);const n=j.tracks.length;
+  setTop({title:j.name,play:key});
+  view.innerHTML=heroHTML({cover:mosaic(j.tracks),kind:'Shared playlist',title:j.name,meta:`<span>${n} song${n===1?'':'s'}, about ${fmtLong(total)}</span>`})
+  +actsHTML(key,`<button class="btn acc" data-act="join-save" data-code="${esc(code)}">${mine?'Open in Your Library':'Save to Your Library'}</button>`)
+  +(j.missing?`<p class="note sm">${j.missing} song${j.missing===1?'':'s'} couldn’t be loaded.</p>`:'')
+  +`<div class="tl">${tlHead()}${j.tracks.map((t,i)=>rowHTML(t,L,i)).join('')}</div>`;
+  tintFrom(artOf(j.tracks[0]),j.name,tok);
+}
 let mineSort='added',plSeq=0,mineId='';
 function vMine(tok,id){
   mineId=id;const p=S.pls.find(x=>x.id===id);
@@ -1361,7 +1390,7 @@ async function plFind(pid,q){const box=$('#plres');if(!box)return;q=String(q||''
 
 /* ---------- router ---------- */
 const scrollMem=new Map(),hist=[];
-const ROUTES=[[/^$/,vHome],[/^search(?:\/(.*))?$/,vSearch],[/^library(?:\/(\w+))?$/,vLibrary],[/^liked$/,vLiked],[/^files$/,vFiles],[/^artist\/(\d+)$/,vArtist],[/^album\/(\d+)$/,vAlbum],[/^playlist\/(\d+)$/,vPlaylist],[/^mine\/([\w-]+)$/,vMine],[/^mix\/([ar])(\d+)$/,vMix],[/^chart$/,vChart],[/^new$/,vNew],[/^genre\/(\d+)$/,vGenre],[/^free(?:\/(.+))?$/,vFree],[/^au\/([\w-]+)$/,vAuArtist],[/^radio(?:\/(.+))?$/,vRadio]];
+const ROUTES=[[/^$/,vHome],[/^search(?:\/(.*))?$/,vSearch],[/^library(?:\/(\w+))?$/,vLibrary],[/^liked$/,vLiked],[/^files$/,vFiles],[/^artist\/(\d+)$/,vArtist],[/^album\/(\d+)$/,vAlbum],[/^playlist\/(\d+)$/,vPlaylist],[/^mine\/([\w-]+)$/,vMine],[/^mix\/([ar])(\d+)$/,vMix],[/^chart$/,vChart],[/^new$/,vNew],[/^genre\/(\d+)$/,vGenre],[/^free(?:\/(.+))?$/,vFree],[/^au\/([\w-]+)$/,vAuArtist],[/^radio(?:\/(.+))?$/,vRadio],[/^join\/([\w-]+)$/,vJoin]];
 function curHash(){let h=location.hash.replace(/^#\/?/,'');try{h=decodeURIComponent(h);}catch(e){}return h.replace(/\/+$/,'');}
 function hl(h){h=h||'';const sec=h.startsWith('search')?'search':(h.startsWith('library')||h==='liked'||h==='files'||h.startsWith('mine/'))?'library':h.startsWith('radio')?'radio':h.startsWith('free')?'free':h===''?'home':'';$$('[data-nav]').forEach(a=>a.classList.toggle('on',a.dataset.nav===sec));$$('#sideList .li[data-href]').forEach(li=>li.classList.toggle('on',li.dataset.href==='#/'+h));}
 async function route(){
@@ -1456,8 +1485,13 @@ const ACT={
   srecent:el=>{const i=$('#sq');if(!i)return;i.value=el.dataset.q;i.dispatchEvent(new Event('input'));},
   srm:(el,e)=>{e.stopPropagation();S.searches.splice(+el.dataset.i,1);save();runSearch('');},
   shufplay:el=>{const key=el.dataset.key;if(P.q.cur&&curKey()===key){toggleShuffle();return;}if(!P.q.shuffle){Q.setShuffle(P.q,true);S.set.shuffle=true;save();updToggles();}playKey(key);},
-  ctxmenu:el=>openCtxMenu(el.dataset.key),plmenu:()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;openSheet(`<div class="sh-h">${mosaic(p.tracks)}<div><h3>${esc(p.name)}</h3><small>${p.tracks.length} songs</small></div></div>${mi('pl-edit','edit','Edit details')}${p.tracks.length?mi('pl-queue','addq','Add to queue'):''}${mi('pl-del','trash','Delete playlist','danger')}`,'pl');},
+  ctxmenu:el=>openCtxMenu(el.dataset.key),plmenu:()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;openSheet(`<div class="sh-h">${mosaic(p.tracks)}<div><h3>${esc(p.name)}</h3><small>${p.tracks.length} songs</small></div></div>${mi('pl-edit','edit','Edit details')}${p.tracks.length?mi('pl-share','share','Share link')+mi('pl-queue','addq','Add to queue'):''}${mi('pl-del','trash','Delete playlist','danger')}`,'pl');},
   'pl-edit':()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;openForm({title:'Edit details',value:p.name,desc:p.desc||'',ok:'Save',fn:(nm,ds)=>{p.name=nm;p.desc=ds||'';p.updated=Date.now();save();closeSheet();renderSide();renderMineTop();}});},
+  'pl-share':async()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;closeSheet();const{code,count,skipped}=shareEncode(p.name,p.tracks);if(!count){toast('Add songs from search first. Files from your device can’t be shared.');return;}
+    const url=location.href.split('#')[0].split('?')[0]+'#/join/'+code;const note=skipped?` ${skipped} song${skipped===1?'':'s'} from your device left out.`:'';
+    try{if(navigator.share){await navigator.share({title:p.name,text:p.name+' on Crate',url});if(skipped)toast(note.trim());return;}}catch(e){if(e&&e.name==='AbortError')return;}
+    try{await navigator.clipboard.writeText(url);toast('Link copied.'+note);}catch(e){toast('Couldn’t copy the link');}},
+  'join-save':async el=>{const code=el.dataset.code;const ex=S.pls.find(x=>x.from===code);if(ex){go('#/mine/'+ex.id);return;}try{const j=await loadJoin(code);const p=createPl(j.name,j.tracks);p.from=code;save();toast('Saved to Your Library');go('#/mine/'+p.id);}catch(e){toast('Couldn’t save that right now');}},
   'pl-queue':()=>{const p=S.pls.find(x=>x.id===mineId);closeSheet();if(p)addQueue(p.tracks);},
   'pl-del':()=>{const p=S.pls.find(x=>x.id===mineId);if(!p)return;confirmSheet(`Delete “${p.name}”?`,'Delete',()=>{S.pls=S.pls.filter(x=>x.id!==p.id);save();renderSide();toast('Playlist deleted');go('#/library');},'This removes the playlist from Your Library.');},
   'pl-new':()=>openForm({title:'Name your playlist',value:`My playlist #${S.pls.length+1}`,ok:'Create',fn:nm=>{const p=createPl(nm,PEND);closeSheet();if(PEND.length)toast(`Added to ${p.name}`);else go('#/mine/'+p.id);PEND=[];}}),
@@ -1557,7 +1591,7 @@ let unlocked=false;
 document.addEventListener('pointerdown',()=>{if(unlocked)return;unlocked=true;if(A.getAttribute('src'))return;const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';A.src=SIL;A.play().then(()=>{if(A.getAttribute('src')===SIL){A.pause();A.removeAttribute('src');A.load();}}).catch(()=>{if(A.getAttribute('src')===SIL){A.removeAttribute('src');}});},{capture:true,passive:true});
 
 /* ---------- update check ---------- */
-const BUILD='48b5c9b8d30a';
+const BUILD='5d2d638758ce';
 let updSeen='';
 async function checkUpdate(){
   try{
@@ -1584,7 +1618,7 @@ async function init(){
   renderSide();await route();
   if(ytOn())setTimeout(()=>YP.load().catch(()=>{}),1500);
 }
-window.__crate={P,Q,S:()=>S,YP,ytc:()=>ytc,LISTS,playList,next,prev,togglePlay,route,go,toggleLike,createPl,addToPl,dzTrack,auTrack,rbStation,parseID3,ctxTracks,openQueue,addFiles,lfAll};
+window.__crate={shareEncode,shareDecode,loadJoin,P,Q,S:()=>S,YP,ytc:()=>ytc,LISTS,playList,next,prev,togglePlay,route,go,toggleLike,createPl,addToPl,dzTrack,auTrack,rbStation,parseID3,ctxTracks,openQueue,addFiles,lfAll};
 init();
 }
 
