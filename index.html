@@ -905,6 +905,8 @@ const KEY='crate.v1';
 const DEF=()=>({liked:[],pls:[],albums:[],artists:[],stations:[],savedPls:[],recent:[],ctxs:[],searches:[],stats:{plays:{},hours:Array(24).fill(0),sec:0,days:{},since:0},set:{vol:.85,shuffle:false,repeat:0,radioCC:'',libF:'all',sideF:'all'},player:null});
 let S=DEF();
 try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw),d=DEF();for(const k in d){if(o[k]!==undefined&&Array.isArray(d[k])===Array.isArray(o[k]))d[k]=o[k];}d.set=Object.assign(DEF().set,o.set||{});S=d;}}catch(e){}
+function rollStats(){const y=new Date().getFullYear(),st=S.stats;if(!st.year)st.year=y;else if(st.year<y)S.stats={plays:{},hours:Array(24).fill(0),sec:0,days:{},since:0,year:y};}
+rollStats();
 let likedSet=new Set(S.liked.map(t=>t.id));
 const strip=t=>{const o={};for(const k in t){if(k[0]!=='_')o[k]=t[k];}return o;};
 let saveT=0;
@@ -1763,7 +1765,7 @@ let unlocked=false;
 document.addEventListener('pointerdown',()=>{if(unlocked)return;unlocked=true;if(A.getAttribute('src'))return;const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';A.src=SIL;A.play().then(()=>{if(A.getAttribute('src')===SIL){A.pause();A.removeAttribute('src');A.load();}}).catch(()=>{if(A.getAttribute('src')===SIL){A.removeAttribute('src');}});},{capture:true,passive:true});
 
 /* ---------- update check ---------- */
-const BUILD='107f231970cc';
+const BUILD='35cdff1535f8';
 let updSeen='';
 async function checkUpdate(){
   try{
@@ -1789,8 +1791,15 @@ async function init(){
   hist.push(curHash());window.addEventListener('hashchange',onHash);
   renderSide();await route();
   if(ytOn())setTimeout(()=>YP.load().catch(()=>{}),1500);
+  setTimeout(wrapAuto,1800);
 }
-window.__crate={countTick,wrappedData,openWrapped,shareEncode,shareDecode,loadJoin,P,Q,S:()=>S,YP,ytc:()=>ytc,LISTS,playList,next,prev,togglePlay,route,go,toggleLike,createPl,addToPl,dzTrack,auTrack,rbStation,parseID3,ctxTracks,openQueue,addFiles,lfAll};
+function wrapAuto(){
+  const d=new Date(),y=d.getFullYear();
+  if(d.getMonth()!==11||d.getDate()!==1||S.set.wrapYear===y||$('#wr'))return;
+  if(wrappedData(S).empty)return;
+  S.set.wrapYear=y;save();openWrapped();
+}
+window.__crate={wrapAuto,countTick,wrappedData,openWrapped,shareEncode,shareDecode,loadJoin,P,Q,S:()=>S,YP,ytc:()=>ytc,LISTS,playList,next,prev,togglePlay,route,go,toggleLike,createPl,addToPl,dzTrack,auTrack,rbStation,parseID3,ctxTracks,openQueue,addFiles,lfAll};
 init();
 }
 
