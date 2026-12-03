@@ -1464,14 +1464,14 @@ function wrCount(c){const to=+c.dataset.to||0;if(matchMedia('(prefers-reduced-mo
 function wrShow(){const el=$('#wr');if(!el)return;const sl=$$('#wr .wr-slide');sl.forEach((x,i)=>x.classList.toggle('on',i===wrIdx));$$('#wr .wr-bars i').forEach((b,i)=>b.classList.toggle('done',i<=wrIdx));el.style.setProperty('--wh',sl[wrIdx].dataset.h);const c=sl[wrIdx].querySelector('.wr-count');if(c)wrCount(c);}
 function wrList(a){return a.length<2?(a[0]||''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];}
 function wrSlides(d){
-  const s=[],nm=n=>n.toLocaleString(),pl=(n,w)=>`${nm(n)} ${w}${n===1?'':'s'}`;
+  const s=[],nm=n=>n.toLocaleString(),pl=(n,w)=>`${nm(n)} ${w}${n===1?'':'s'}`,sh=n=>{const p=d.plays?n/d.plays*100:0;return p<1?'under 1%':Math.round(p)+'%';};
   const fd=d.since?new Date(d.since).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'';
   if(d.plays>0){
     s.push({h:14,html:`<p class="wr-k">Your crate so far</p><p class="wr-big"><span class="wr-count" data-to="${d.minutes}">0</span></p><p class="wr-sub">minutes of music${fd?`, counted since ${esc(fd)}`:''}</p><p class="wr-sm">${pl(d.plays,'play')} across ${pl(d.unique,'different song')}.</p>`});
     const t=d.songs[0];
-    s.push({h:hashHue(t.t.title),html:`<p class="wr-k">Your number one song</p>${wrArt(t.t,'wr-hero')}<h2 class="wr-t">${esc(t.t.title)}</h2><p class="wr-sub">${esc(t.t.artist||'')}</p><p class="wr-sm">Played ${pl(t.n,'time')}.</p>`});
+    s.push({h:hashHue(t.t.title),html:`<p class="wr-k">Your number one song</p>${wrArt(t.t,'wr-hero')}<h2 class="wr-t">${esc(t.t.title)}</h2><p class="wr-sub">${esc(t.t.artist||'')}</p><p class="wr-sm">Played ${pl(t.n,'time')}. That’s ${sh(t.n)} of everything you played.</p>${d.unique>1?`<p class="wr-sm">Your #1 out of ${pl(d.unique,'song')}.</p>`:''}`});
     if(d.songs.length>1)s.push({h:200,html:`<p class="wr-k">Your top songs</p><ol class="wr-list">${d.songs.map((x,i)=>`<li style="--i:${i}"><span class="wr-n">${i+1}</span>${wrArt(x.t,'wr-th')}<span class="wr-tx"><b>${esc(x.t.title)}</b><small>${esc(x.t.artist||'')} · ${pl(x.n,'play')}</small></span></li>`).join('')}</ol>`});
-    if(d.artists.length)s.push({h:300,html:`<p class="wr-k">Your top artists</p><ol class="wr-list">${d.artists.map((x,i)=>`<li style="--i:${i}"><span class="wr-n">${i+1}</span>${wrArt(x.t,'wr-th wr-round')}<span class="wr-tx"><b>${esc(x.name)}</b><small>${pl(x.n,'play')}</small></span></li>`).join('')}</ol>`});
+    if(d.artists.length)s.push({h:300,html:`<p class="wr-k">Your top artists</p><ol class="wr-list">${d.artists.map((x,i)=>`<li style="--i:${i}"><span class="wr-n">${i+1}</span>${wrArt(x.t,'wr-th wr-round')}<span class="wr-tx"><b>${esc(x.name)}</b><small>${pl(x.n,'play')}</small></span></li>`).join('')}</ol><p class="wr-sm">${esc(d.artists[0].name)} is ${sh(d.artists[0].n)} of your listening.</p>`});
   }
   if(d.likedCount>0){const cells=d.liked.slice(0,9);
     s.push({h:350,html:`<p class="wr-k">Songs you love</p><p class="wr-big"><span class="wr-count" data-to="${d.likedCount}">0</span></p><p class="wr-sub">liked song${d.likedCount===1?'':'s'}</p><div class="wr-grid">${cells.map((t,i)=>`<span style="--i:${i}">${wrArt(t,'wr-cell')}</span>`).join('')}</div>${d.likedArtists.length?`<p class="wr-sm">You keep coming back to ${esc(wrList(d.likedArtists))}.</p>`:''}`});}
@@ -1819,7 +1819,7 @@ let unlocked=false;
 document.addEventListener('pointerdown',()=>{if(unlocked)return;unlocked=true;if(A.getAttribute('src'))return;const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';A.src=SIL;A.play().then(()=>{if(A.getAttribute('src')===SIL){A.pause();A.removeAttribute('src');A.load();}}).catch(()=>{if(A.getAttribute('src')===SIL){A.removeAttribute('src');}});},{capture:true,passive:true});
 
 /* ---------- update check ---------- */
-const BUILD='e5866a8fe405';
+const BUILD='05e31a1c25c1';
 let updSeen='';
 async function checkUpdate(){
   try{
