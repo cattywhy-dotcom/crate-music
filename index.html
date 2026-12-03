@@ -1501,7 +1501,7 @@ function openWrapped(){
     const b=e.target.closest('[data-wr]');
     if(b){const a=b.dataset.wr;
       if(a==='close')wrDismiss();
-      else if(a==='open'&&!el.classList.contains('open')){el.classList.add('open');setTimeout(()=>{el.classList.add('run');wrShow();},matchMedia('(prefers-reduced-motion:reduce)').matches?500:2000);}
+      else if(a==='open'&&!el.classList.contains('open')){el.classList.add('open');if(!(P.q.ctx&&P.q.ctx.id==='cratemix'&&loaded()))crateStart();setTimeout(()=>{el.classList.add('run');wrShow();},matchMedia('(prefers-reduced-motion:reduce)').matches?500:2000);}
       else if(a==='replay'){el.classList.remove('run','open');wrIdx=0;const c=el.querySelector('.wr-crate');if(c)c.focus({preventScroll:true});}
       else if(a==='play'){wrDismiss();const tr=d.songs.map(x=>x.t);if(tr.length)playList(tr,0,{type:'wrapped',id:'wrapped',title:'Your top songs'});}
       return;}
@@ -1515,8 +1515,8 @@ function crateFav(){const d=wrappedData(S);if(d.songs.length)return d.songs[0].t
 function crateHome(){
   const fav=crateFav(),d=wrappedData(S);
   const cards=(d.songs.length?d.songs.map(x=>x.t):d.liked).slice(0,3);while(cards.length<3)cards.push(null);
-  const tx=fav?`Starts with ${esc(fav.title)} and slowly drifts into more ${esc(fav.artist||'your music')}`:'Play or like a few songs to fill your crate';
-  return `<section class="ch"><button class="ch-crate" data-act="crate-play" aria-label="Play your crate"><span class="ch-recs">${cards.map((t,i)=>`<span class="ch-rec" style="--i:${i}">${wrArt(t,'wr-rimg')}</span>`).join('')}</span><span class="ch-box"><b>CRATE</b></span></button><div class="ch-tx"><b>Your Crate</b><small>${tx}</small><div class="ch-btns"><button class="btn acc" data-act="crate-play">${ic('play')} Play</button><button class="btn" data-act="wrapped">Wrapped</button></div></div></section>`;
+  const tx=fav?`Tap to open it. Your music plays as you go, starting with ${esc(fav.title)}`:'Play or like a few songs to fill your crate';
+  return `<section class="ch"><button class="ch-crate" data-act="wrapped" aria-label="Open your Wrapped Crate"><span class="ch-recs">${cards.map((t,i)=>`<span class="ch-rec" style="--i:${i}">${wrArt(t,'wr-rimg')}</span>`).join('')}</span><span class="ch-box"><b>CRATE</b></span></button><div class="ch-tx"><b>Your Crate</b><small>${tx}</small><div class="ch-btns"><button class="btn acc" data-act="wrapped">Open Wrapped</button></div></div></section>`;
 }
 async function crateQueue(){
   const fav=crateFav();if(!fav)return null;
@@ -1532,8 +1532,7 @@ async function crateQueue(){
   return out;
 }
 async function crateStart(){
-  if(!crateFav()){toast('Play or like a few songs first, then tap your crate.');return;}
-  toast('Opening your crate…');
+  if(!crateFav())return;
   const q=await crateQueue();if(!q||!q.length)return;
   const b=Q.set(P.q,q,0,{type:'cratemix',id:'cratemix',title:'Your Crate'});playTrack(b);
 }
@@ -1820,7 +1819,7 @@ let unlocked=false;
 document.addEventListener('pointerdown',()=>{if(unlocked)return;unlocked=true;if(A.getAttribute('src'))return;const SIL='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';A.src=SIL;A.play().then(()=>{if(A.getAttribute('src')===SIL){A.pause();A.removeAttribute('src');A.load();}}).catch(()=>{if(A.getAttribute('src')===SIL){A.removeAttribute('src');}});},{capture:true,passive:true});
 
 /* ---------- update check ---------- */
-const BUILD='965d9857a883';
+const BUILD='e5866a8fe405';
 let updSeen='';
 async function checkUpdate(){
   try{
